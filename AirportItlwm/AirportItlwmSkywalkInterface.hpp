@@ -456,6 +456,7 @@ private:
     void clearWCLScanResults();
     void postWCLLinkUp();
     void waitWCLDeauthTx();
+    bool wclLqmPostAllowed(int32_t);
     IOTimerEventSource *joinTimer;
     uint8_t joinBSSID[6];
     bool scanPending;
@@ -482,6 +483,9 @@ private:
     uint32_t wclAssociatedBeacons = 0;
     uint32_t wclLqmBeacons = 0;
     uint32_t wclLqmReportedBeacons = 0;
+    uint64_t wclLqmLastPostNs = 0;        // itlwm_lqmint gate: last LqmUpdate posted
+    int32_t wclLqmLastPostRssi = 0;
+    uint32_t wclLqmSuppressed = 0;
     int wclReportedLinkQuality = -2;
     ifnet_t wclLinkQualityInterface = nullptr;
     bool joinPending;

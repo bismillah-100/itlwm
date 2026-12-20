@@ -118,6 +118,27 @@ IOReturn AirportItlwmSkywalkInterface::stopWCLGated(
     return kIOReturnSuccess;
 }
 
+// itlwm_lqmint=N (seconds, 1..60): post LqmUpdate only when the RSSI moved by 3 dB or more, or N
+// seconds passed since the last one. Unset: every update is posted, as before.
+uint32_t itlLqmMinIntervalSec;
+
+bool AirportItlwmSkywalkInterface::wclLqmPostAllowed(int32_t rssi)
+{
+    if (!itlLqmMinIntervalSec)
+        return true;
+    uint64_t now;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &now);
+    const int32_t delta = rssi > wclLqmLastPostRssi ? rssi - wclLqmLastPostRssi : wclLqmLastPostRssi - rssi;
+    if (wclLqmLastPostNs && delta < 3 && now - wclLqmLastPostNs < uint64_t(itlLqmMinIntervalSec) * 1000000000ULL) {
+        if (!(++wclLqmSuppressed % 64) && instance)
+            instance->setProperty("ItlwmWCLLqmSuppressed", wclLqmSuppressed, 32);
+        return false;
+    }
+    wclLqmLastPostNs = now;
+    wclLqmLastPostRssi = rssi;
+    return true;
+}
+
 void AirportItlwmSkywalkInterface::updateWCLLinkQuality(bool force)
 {
     if (_fCommandGate)
@@ -985,7 +1006,7 @@ void AirportItlwmSkywalkInterface::handleWCLEvent(int code, void *data)
                 if (portAuthorized && (wclLqmBeacons % 8 == 0)) {
 #if __IO80211_TARGET == __MAC_15_2
                     apple80211_rssi_data rssi = {};
-                    if (getRSSI(&rssi) == kIOReturnSuccess) {
+                    if (getRSSI(&rssi) == kIOReturnSuccess && wclLqmPostAllowed(rssi.aggregate_rssi)) {
                         AirportWCL::SequoiaLqmUpdate update = {};
                         update.rssiValid = 1;
                         update.rssi = rssi.aggregate_rssi;
@@ -994,7 +1015,10 @@ void AirportItlwmSkywalkInterface::handleWCLEvent(int code, void *data)
                     }
 #else
                     AirportWCL::LqmBeaconUpdate update;
-                    if (AirportWCL::makeBeaconUpdate(
+                    apple80211_rssi_data gateRssi = {};
+                    const bool gateHasRssi = getRSSI(&gateRssi) == kIOReturnSuccess && gateRssi.aggregate_rssi < 0;
+                    if ((!gateHasRssi || wclLqmPostAllowed(gateRssi.aggregate_rssi)) &&
+                        AirportWCL::makeBeaconUpdate(
                             wclLqmBeacons - wclLqmReportedBeacons, update)) {
                         instance->postMessage(this, AirportWCL::LqmUpdate,
                             &update, sizeof(update), true);
