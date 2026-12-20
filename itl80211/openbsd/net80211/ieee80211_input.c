@@ -1004,6 +1004,9 @@ ieee80211_input_ba_gap_skip(struct ieee80211_rx_ba *ba)
 {
     int skipped = 0;
 
+    if (ba->ba_buf == NULL)
+        return 0;
+
     while (skipped < ba->ba_winsize && ba->ba_buf[ba->ba_head].m == NULL) {
         /* move window forward */
         ba->ba_head = (ba->ba_head + 1) % IEEE80211_BA_MAX_WINSZ;
@@ -1024,9 +1027,13 @@ ieee80211_input_ba_gap_timeout(void *arg)
     struct ieee80211com *ic = ni->ni_ic;
     int s, skipped;
     
-    ic->ic_stats.is_ht_rx_ba_window_gap_timeout++;
-    
     s = splnet();
+    if (ba->ba_state != IEEE80211_BA_AGREED || ba->ba_buf == NULL) {
+        splx(s);
+        return;
+    }
+
+    ic->ic_stats.is_ht_rx_ba_window_gap_timeout++;
     
     skipped = ieee80211_input_ba_gap_skip(ba);
     ic->ic_stats.is_ht_rx_ba_frame_lost += skipped;
