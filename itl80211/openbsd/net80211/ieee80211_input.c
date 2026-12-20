@@ -2105,7 +2105,12 @@ ieee80211_recv_probe_resp(struct ieee80211com *ic, mbuf_t m,
 #else
         uint32_t tlv_len = (mtod(m, u_int8_t *) + mbuf_len(m)) - (u_int8_t *)&wh[1] - 8 - 2 - 2;
 #endif
-        ieee80211_save_ie_tlv(((u_int8_t *)&wh[1]) + 8 + 2 + 2, &ni->ni_rsnie_tlv, &ni->ni_rsnie_tlv_len, tlv_len);
+        const int keep_hidden_probe_tlv = !isprobe &&
+            (ssid[1] == 0 || ssid[2] == '\0') &&
+            ni->ni_esslen > 0 && ni->ni_essid[0] != '\0' &&
+            ni->ni_rsnie_tlv != NULL && ni->ni_rsnie_tlv_len > 0;
+        if (!keep_hidden_probe_tlv)
+            ieee80211_save_ie_tlv(((u_int8_t *)&wh[1]) + 8 + 2 + 2, &ni->ni_rsnie_tlv, &ni->ni_rsnie_tlv_len, tlv_len);
         ni->ni_rsnprotos = IEEE80211_PROTO_NONE;
         ni->ni_supported_rsnprotos = IEEE80211_PROTO_NONE;
         ni->ni_rsnakms = 0;
