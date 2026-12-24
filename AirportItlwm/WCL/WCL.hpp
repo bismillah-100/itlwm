@@ -51,6 +51,7 @@ inline bool copyHardwareAddress(const uint8_t *address, HardwareAddress &out) {
 
 enum BeaconFlags : uint32_t {
     SSIDPresent = 1U << 1,
+    NoiseValid = 1U << 12,
     RSSIValid = 1U << 14
 };
 
@@ -72,10 +73,16 @@ struct SequoiaLqmUpdate {
     uint8_t rssiValid;
     uint8_t reserved0[3];
     int32_t rssi;
-    uint8_t reserved1[0x150 - 8];
+    uint8_t reserved1[6];
+    uint8_t noiseValid;
+    uint8_t reserved2;
+    int16_t noise;
+    uint8_t reserved3[0x150 - 0x12];
 };
 static_assert(sizeof(SequoiaLqmUpdate) == 0x150, "Sequoia LQM size");
 static_assert(offsetof(SequoiaLqmUpdate, rssi) == 4, "Sequoia LQM RSSI offset");
+static_assert(offsetof(SequoiaLqmUpdate, noiseValid) == 0x0e, "Sequoia LQM noise valid offset");
+static_assert(offsetof(SequoiaLqmUpdate, noise) == 0x10, "Sequoia LQM noise offset");
 
 // WCLNetManager::handleLqmUpdate consumes this 0x1dc snapshot.
 // Only beacon reception is valid; unavailable radio measurements stay invalid.

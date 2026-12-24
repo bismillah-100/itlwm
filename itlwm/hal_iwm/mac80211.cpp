@@ -818,7 +818,7 @@ iwm_get_noise(const struct iwm_statistics_rx_non_phy *stats)
     }
     
     /* There should be at least one antenna but check anyway. */
-    return (nbant == 0) ? -127 : (total / nbant) - 107;
+    return (nbant == 0) ? -127 : (total / nbant) - 115;
 }
 
 int ItlIwm::
@@ -4751,6 +4751,7 @@ iwm_attach(struct iwm_softc *sc, struct pci_attach_args *pa)
     sc->sc_pct = pa->pa_pc;
     sc->sc_pcitag = pa->pa_tag;
     sc->sc_dmat = pa->pa_dmat;
+    sc->sc_noise = -127;
     
     //    rw_init(&sc->ioctl_rwl, "iwmioctl");
     

@@ -470,6 +470,13 @@ void AirportItlwmSkywalkInterface::publishWCLBeacon(const ieee80211_node *node, 
     metadata->interval = node->ni_intval;
     metadata->capability = node->ni_capinfo;
     metadata->flags = AirportWCL::SSIDPresent | AirportWCL::RSSIValid;
+    if (auto driverInfo = fHalService ? fHalService->getDriverInfo() : nullptr) {
+        int16_t noise = driverInfo->getBSSNoise();
+        if (noise < 0 && noise > -127) {
+            metadata->noise = noise;
+            metadata->flags |= AirportWCL::NoiseValid;
+        }
+    }
     memcpy(metadata + 1, ies, length);
     metadata->ieLength = uint32_t(AirportWCL::selectWPA2TransitionMode(
         reinterpret_cast<uint8_t *>(metadata + 1), length));
@@ -1010,6 +1017,13 @@ void AirportItlwmSkywalkInterface::handleWCLEvent(int code, void *data)
                         AirportWCL::SequoiaLqmUpdate update = {};
                         update.rssiValid = 1;
                         update.rssi = rssi.aggregate_rssi;
+                        if (auto driverInfo = fHalService ? fHalService->getDriverInfo() : nullptr) {
+                            int16_t noise = driverInfo->getBSSNoise();
+                            if (noise < 0 && noise > -127) {
+                                update.noiseValid = 1;
+                                update.noise = noise;
+                            }
+                        }
                         instance->postMessage(this, AirportWCL::LqmUpdate,
                             &update, sizeof(update), true);
                     }
